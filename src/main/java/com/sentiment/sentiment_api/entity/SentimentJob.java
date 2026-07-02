@@ -1,6 +1,7 @@
 package com.sentiment.sentiment_api.entity;
 
-import com.sentiment.ai_worker.Enum.JobStatus;
+
+import com.sentiment.sentiment_api.Enum.JobStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

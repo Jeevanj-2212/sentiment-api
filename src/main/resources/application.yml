@@ -4,20 +4,35 @@ server:
 spring:
   application:
     name: sentiment-api
+
   datasource:
     url: jdbc:postgresql://localhost:5432/sentiment_db
     username: ${DB_USER:postgres}
     password: ${DB_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
-  # Redis Configuration
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
   data:
     redis:
       host: localhost
       port: 6379
 
-  # Kafka Configuration
   kafka:
     bootstrap-servers: localhost:9092
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: false
+        max.block.ms: 5000
+        request.timeout.ms: 3000
+        delivery.timeout.ms: 10000
