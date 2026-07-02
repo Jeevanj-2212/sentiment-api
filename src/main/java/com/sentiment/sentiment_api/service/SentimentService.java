@@ -1,7 +1,8 @@
 package com.sentiment.sentiment_api.service;
 
 
-import com.sentiment.ai_worker.Enum.JobStatus;
+
+import com.sentiment.sentiment_api.Enum.JobStatus;
 import com.sentiment.sentiment_api.entity.SentimentJob;
 import com.sentiment.sentiment_api.repository.SentimentJobRepository;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +22,8 @@ public class SentimentService {
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final SentimentJobRepository jobRepository;
 
-    private static final String KAFKA_TOPIC = "sentiment-requests";
+
+    private static final String KAFKA_TOPIC = "sentiment-tasks-v1";
 
     public Map<String, Object> processSentimentRequest(String ticker) {
         String redisKey = "Sentiment:" + ticker.toUpperCase();
@@ -41,10 +43,22 @@ public class SentimentService {
             // We use JSON here because your Worker expects {"jobId": "...", "ticker": "..."}
             String kafkaMessage = String.format("{\"jobId\": \"%s\", \"ticker\": \"%s\"}",
                     job.getJobId(), ticker.toUpperCase());
+            System.out.println("🚀 API: Sending message to Kafka: " + kafkaMessage);try {
+                var result = kafkaTemplate.send(
+                        KAFKA_TOPIC,
+                        job.getJobId().toString(),
+                        kafkaMessage
+                ).get();
 
-            kafkaTemplate.send(KAFKA_TOPIC, job.getJobId().toString(), kafkaMessage);
-            kafkaTemplate.flush();
+                System.out.println("✅ CONFIRMED — Topic: "
+                        + result.getRecordMetadata().topic()
+                        + " | Partition: " + result.getRecordMetadata().partition()
+                        + " | Offset: " + result.getRecordMetadata().offset());
 
+            } catch (Exception e) {
+                System.err.println("❌ KAFKA SEND FAILED: " + e.getMessage());
+                e.printStackTrace();
+            }
             return Map.of(
                     "status", "PROCESSING",
                     "jobId", job.getJobId().toString(),
