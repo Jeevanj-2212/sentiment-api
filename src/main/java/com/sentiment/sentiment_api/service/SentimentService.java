@@ -1,9 +1,16 @@
 package com.sentiment.sentiment_api.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sentiment.sentiment_api.Enum.JobStatus;
+import com.sentiment.sentiment_api.dto.SentimentAnalysisResult;
 import com.sentiment.sentiment_api.entity.SentimentJob;
+import com.sentiment.sentiment_api.entity.SentimentResult;
 import com.sentiment.sentiment_api.repository.SentimentJobRepository;
+import com.sentiment.sentiment_api.repository.SentimentResultRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
@@ -20,6 +27,8 @@ public class SentimentService {
     private final SentimentJobRepository jobRepository;
 
     private static final String KAFKA_TOPIC = "sentiment-tasks-v1";
+    private final SentimentResultRepository resultRepository;
+    private final ObjectMapper objectMapper;
 
     public Map<String, Object> processSentimentRequest(String ticker) {
         String redisKey = "Sentiment:" + ticker.toUpperCase();
@@ -65,4 +74,23 @@ public class SentimentService {
             );
         }
     }
+    @Cacheable(value = "sentimentHistory", key = "#ticker.toUpperCase()")
+    public SentimentAnalysisResult getTickerSentimentHistory(String ticker) {
+
+        // 1. Find the latest COMPLETED job for this ticker
+        SentimentJob latestJob = jobRepository.findTopByTickerAndStatusOrderByRequestedAtDesc(ticker.toUpperCase(), JobStatus.COMPLETED)
+                .orElseThrow(() -> new RuntimeException("No completed sentiment analysis found for ticker: " + ticker));
+
+        // 2. FIXED: Use findByJobId to search the foreign key column!
+        SentimentResult entity = resultRepository.findByJob_JobId(latestJob.getJobId())
+                .orElseThrow(() -> new RuntimeException("Result data missing for Job ID: " + latestJob.getJobId()));
+
+        try {
+            // 3. Parse the JSON string into the DTO
+            return objectMapper.readValue(entity.getRawResponse(), SentimentAnalysisResult.class);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new RuntimeException("Failed to parse JSON for ticker: " + ticker, e);
+        }
+    }
+
 }
