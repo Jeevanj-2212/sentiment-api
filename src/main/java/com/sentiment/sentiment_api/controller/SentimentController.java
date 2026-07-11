@@ -1,6 +1,7 @@
 package com.sentiment.sentiment_api.controller;
 
 
+import com.sentiment.sentiment_api.dto.SentimentAnalysisResult;
 import com.sentiment.sentiment_api.service.SentimentService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -35,6 +36,11 @@ public class SentimentController {
             // Cache Miss -> Return 202 Accepted
             return ResponseEntity.accepted().body(result);
         }
+    }
+    @GetMapping("/history")
+    public ResponseEntity<SentimentAnalysisResult> getHistory(@RequestParam String ticker) {
+        SentimentAnalysisResult result = sentimentService.getTickerSentimentHistory(ticker);
+        return ResponseEntity.ok(result);
     }
 
 
